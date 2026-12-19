@@ -89,6 +89,35 @@ class NumberNormalizer:
 
         self.logger.debug("Number normalizer initialized")
 
+    @staticmethod
+    def _drop_group_separators(text: str) -> str:
+        """
+        Remove thousands separators and return the number with "." as decimal point.
+
+        A comma is a thousands separator ("1,234.56", "1,234"), except where it
+        is the decimal separator: it comes after the last dot ("1.234,56"), or it
+        is the only separator and not followed by exactly three digits
+        ("1,5", "1234,56").
+        """
+        last_comma = text.rfind(",")
+        if last_comma == -1:
+            return text
+        last_dot = text.rfind(".")
+        if last_dot != -1:
+            decimal_comma = last_comma > last_dot
+        elif text.count(",") == 1:
+            digits = 0
+            for char in text[last_comma + 1:]:
+                if not char.isdigit():
+                    break
+                digits += 1
+            decimal_comma = digits not in (0, 3)
+        else:
+            decimal_comma = False
+        if decimal_comma:
+            return text.replace(".", "").replace(",", ".")
+        return text.replace(",", "")
+
     def normalize_number(
         self, number_input: Union[str, int, float], **options
     ) -> Union[int, float]:
@@ -119,7 +148,7 @@ class NumberNormalizer:
             )
 
         # Remove formatting characters
-        cleaned = number_input.replace(",", "").replace(" ", "").strip()
+        cleaned = self._drop_group_separators(number_input.replace(" ", "").strip())
 
         # Remove currency symbols
         for symbol in self.currency_normalizer.currency_symbols:
